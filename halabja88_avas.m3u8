@@ -1,0 +1,18 @@
+<video id="video" controls autoplay loop width="800"></video>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+  const video = document.getElementById('video');
+  const streamUrl = "http://cf-dana.com:8080/live/khaled81/487650495167/403770.m3u8";
+
+  if (Hls.isSupported()) {
+    const hls = new Hls();
+    hls.loadSource(streamUrl);
+    hls.attachMedia(video);
+    video.addEventListener('ended', () => {
+      video.currentTime = 0;
+      video.play();
+    });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = streamUrl;
+  }
+</script>
