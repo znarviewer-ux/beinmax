@@ -1,5 +1,3 @@
-<?php
-$streamUrl = "https://raw.githubusercontent.com/znarviewer-ux/halabja88_avas/refs/heads/main/halabja88_avas.m3u8";
-header("Location: " . $streamUrl);
-exit;
-?>
+#EXTM3U
+#EXTINF:-1 tvg-name="Halabja88 Avas" group-title="Kurdish",Halabja88 Avas
+https://raw.githubusercontent.com/znarviewer-ux/halabja88_avas/refs/heads/main/halabja88_avas.m3u8
