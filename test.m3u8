@@ -1,0 +1,5 @@
+<?php
+$streamUrl = "https://raw.githubusercontent.com/znarviewer-ux/halabja88_avas/refs/heads/main/halabja88_avas.m3u8";
+header("Location: " . $streamUrl);
+exit;
+?>
