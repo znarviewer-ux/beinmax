@@ -1,18 +1,88 @@
-<video id="video" controls autoplay loop width="800"></video>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-<script>
-  const video = document.getElementById('video');
-  const streamUrl = "http://cf-dana.com:8080/live/khaled81/487650495167/403770.m3u8";
+<?php
+// stream.php
 
-  if (Hls.isSupported()) {
-    const hls = new Hls();
-    hls.loadSource(streamUrl);
-    hls.attachMedia(video);
-    video.addEventListener('ended', () => {
-      video.currentTime = 0;
-      video.play();
-    });
-  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-    video.src = streamUrl;
-  }
-</script>
+// ڕێگری لە کردنەوەی ڕاستەوخۆ لە دەرەوەی پەڕەی خۆت (بەپێی پێویست دەستکاری بکە)
+$allowedHost = $_SERVER['HTTP_HOST'] ?? '';
+$referer = $_SERVER['HTTP_REFERER'] ?? '';
+if ($referer !== '' && parse_url($referer, PHP_URL_HOST) !== $allowedHost) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+// زانیاریی سەرچاوە لەناو سێرڤەر دەمێنێتەوە
+$mac = '00:1a:79:b5:0a:b7';
+$streamId = '201148';
+$targetUrl = "http://qwertytv.net/play/live.php?mac=" . urlencode($mac) . "&stream=" . urlencode($streamId) . "&extension=m3u8";
+
+// ئەگەر داواکاری بۆ پارچە ڤیدیۆ (ts یان m3u8 ی لاوەکی) هات
+if (isset($_GET['url']) && !empty($_GET['url'])) {
+    $segUrl = base64_decode($_GET['url'], true);
+    if ($segUrl === false || !preg_match('#^https?://#i', $segUrl)) {
+        http_response_code(400);
+        exit('Invalid URL');
+    }
+
+    $ch = curl_init($segUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_USERAGENT => 'Mozilla/5.0'
+    ]);
+    $data = curl_exec($ch);
+    $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: 'application/octet-stream';
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($httpCode !== 200 || $data === false) {
+        http_response_code(502);
+        exit('Upstream error');
+    }
+
+    header("Content-Type: " . $contentType);
+    echo $data;
+    exit;
+}
+
+// وەرگرتنی فایلی سەرەکی m3u8
+$ch = curl_init($targetUrl);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_FOLLOWLOCATION => true,
+    CURLOPT_TIMEOUT => 15,
+    CURLOPT_USERAGENT => 'Mozilla/5.0'
+]);
+$playlist = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+if ($httpCode !== 200 || $playlist === false) {
+    http_response_code(502);
+    exit('Cannot load stream');
+}
+
+// دۆزینەوەی بەستەرە ڕێژەییەکان و گۆڕینیان بۆ بەستەری stream.php
+$baseDir = dirname(parse_url($targetUrl, PHP_URL_PATH)) . '/';
+$schemeHost = parse_url($targetUrl, PHP_URL_SCHEME) . '://' . parse_url($targetUrl, PHP_URL_HOST);
+$port = parse_url($targetUrl, PHP_URL_PORT);
+if ($port) {
+    $schemeHost .= ':' . $port;
+}
+
+$lines = explode("\n", $playlist);
+foreach ($lines as &$line) {
+    $trimmed = trim($line);
+    if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+        continue;
+    }
+    if (!preg_match('#^https?://#i', $trimmed)) {
+        $resolved = $schemeHost . '/' . ltrim($baseDir . $trimmed, '/');
+    } else {
+        $resolved = $trimmed;
+    }
+    $line = 'stream.php?url=' . urlencode(base64_encode($resolved));
+}
+
+header('Content-Type: application/vnd.apple.mpegurl');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+echo implode("\n", $lines);
